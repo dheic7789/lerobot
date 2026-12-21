@@ -14,6 +14,7 @@ from .chess_music import (Game, FrameReading, GridReading, PaperReading, ending,
 from .concert import perform
 from .robot import Cancelled, RobotError
 from .piece_colors import COLORS, Choice, AmbiguousColors, apply_choice, listen_choice, parse_setup
+from .let_me_win import Mercy, is_mercy_request, choose_with_mercy, listen_mercy
 from .connect_k import DEFAULT, MAX_SIZE, Settings
 
 
@@ -38,6 +39,8 @@ class ChessDesk:
         self.piece_demo=piece_demo
         self.color_mode=piece_demo or bool(plane_rig and plane_rig[2]=="piece_round")
         self.colors=Choice()
+        self.mercy=Mercy()
+        self.mercy_note=""
         self.config=DEFAULT
         self.next_color=""
         self.before_listening=""
@@ -134,6 +137,10 @@ class ChessDesk:
         self.locator=tk.Button(foot,text="相机找琴",command=self.locate_keys,bg=WHITE,fg=BLUE,
                                font=(FONT,10),bd=0,relief="flat",cursor="hand2")
         self.locator.pack()
+        # 让棋：对局中玩家求饶，JARVIS 这一手放弃最佳封堵（每局一次）
+        self.mercy_btn=tk.Button(foot,text="🥺 让我一步",command=self.ask_mercy,bg=WHITE,fg=INK,
+                                 font=(FONT,10),bd=0,relief="flat",cursor="hand2")
+        self.mercy_btn.pack()
         if piece_demo:
             self.mic.pack_forget()
             self.locator.pack_forget()
@@ -379,6 +386,32 @@ class ChessDesk:
         self.message="可一起说棋盘、连胜条件和配色。Esc 取消。"
         self.start("colors",listen_choice)
 
+    def ask_mercy(self):
+        """玩家求饶。按钮直接生效；若本机语音可用，同时听一句话确认。"""
+        if self.busy or self.finished or self.game.outcome[0]:
+            return
+        ok,text=self.mercy.request(len(self.game.moves))
+        if not ok:
+            self.message=text
+            self.refresh()
+            return
+        self.listening=True
+        self.before_listening=self.message
+        self.message="正在听… 说出「可不可以让我一步」"
+        self.start("mercy",listen_mercy)
+        self.refresh()
+
+    def _mercy_result(self, heard):
+        self.listening=self.busy=False
+        heard_text=(heard or "").strip()
+        if self.cancel.is_set():
+            self.message="已取消录音，但求饶已生效：这一手让你。"
+        elif heard_text and not is_mercy_request(heard_text):
+            self.message=f"听到「{heard_text[:12]}」，求饶已生效：这一手让你。"
+        else:
+            self.message="好吧，这一手让你一步。"
+        self.refresh()
+
     def refresh_colors(self):
         available=not (self.busy or self.finished or self.game.moves)
         self.size_box.current(self.config.n-2)
@@ -550,6 +583,8 @@ class ChessDesk:
         self.keyboard=None
         self.centers=None
         self.x_targets=[]
+        self.mercy.reset()
+        self.mercy_note=""
         self.used_mic=False
         self.message = ""
         self.arm_status="等待开始"
@@ -602,6 +637,9 @@ class ChessDesk:
 
     def refresh(self):
         g = self.game
+        can_ask=self.mercy.available and not self.busy and not self.finished and not g.outcome[0]
+        self.mercy_btn.configure(state="normal" if can_ask else "disabled",
+                                 fg=INK if can_ask else MUTE)
         if self.color_mode:
             self.refresh_colors()
         if self.plane_calibrate:
@@ -776,7 +814,8 @@ class ChessDesk:
         if self.closing:
             self.root.destroy()
             return
-        index,_ = decide_move(self.game.board,self.config)
+        index,_ = choose_with_mercy(self.game.board,self.mercy,self.config)
+        self.mercy_note="（这一手让了你）" if index!=decide_move(self.game.board,self.config)[0] else ""
         self.game.suggest(index)
         if self.paper:
             if self.centers:
@@ -885,6 +924,9 @@ class ChessDesk:
             except Exception as error:
                 if kind=="colors":
                     self.q.put(("color_error",str(error) if isinstance(error,ValueError) else "语音设置失败，请分开说棋盘、连胜条件和配色，或手动设置。"))
+                elif kind=="mercy":
+                    # 没麦克风也不影响求饶生效，只是没听到那句话
+                    self.q.put(("mercy",""))
                 elif isinstance(error,(ValueError,RobotError)):
                     self.q.put(("error",str(error)))
                 else:
@@ -913,6 +955,10 @@ class ChessDesk:
                 self.timer = self.root.after(30,self.poll)
             return
         try:
+            if kind=="mercy":
+                self._mercy_result(data)
+                self.timer=self.root.after(30,self.poll)
+                return
             if kind in ("colors","color_error","ignored_colors"):
                 self.listening=self.busy=False
                 if self.closing:
