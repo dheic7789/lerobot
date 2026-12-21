@@ -1,0 +1,44 @@
+# 把 lerobot_homework/final_project_jarvis/demo/ 发布到 GitHub Pages
+# 触发：推送到 feature/let-me-win，或手动运行
+name: Deploy demo slides to Pages
+
+on:
+  push:
+    branches: [feature/let-me-win]
+    paths:
+      - "lerobot_homework/final_project_jarvis/demo/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 开启 Pages（首次自动创建站点）
+        id: pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: 上传 demo 目录
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: lerobot_homework/final_project_jarvis/demo
+
+      - name: 发布
+        id: deployment
+        uses: actions/deploy-pages@v4
