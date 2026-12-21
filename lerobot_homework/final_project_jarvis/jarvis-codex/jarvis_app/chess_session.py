@@ -168,7 +168,8 @@ def run_session(root,port,view,cancel,confirm,notify,*,authorized=False,pen_only
                     note=listen_press(press)
                     journal(log,status="microphone",note=note)
                     return note
-                game=Round(routes,layout,watch,cancel,motion.reach,approve,update,hear)
+                game=Round(routes,layout,watch,cancel,motion.reach,approve,update,hear,
+                           mercy_flag=getattr(view,"mercy_flag",None))
                 try:
                     motion.start()
                     result=game.run(trial=target)

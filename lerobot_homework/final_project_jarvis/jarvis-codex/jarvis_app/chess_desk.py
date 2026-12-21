@@ -41,6 +41,7 @@ class ChessDesk:
         self.colors=Choice()
         self.mercy=Mercy()
         self.mercy_note=""
+        self.arm_mercy=Event()   # 真机模式：按钮设置的求饶标志，Round 在下一手读取
         self.config=DEFAULT
         self.next_color=""
         self.before_listening=""
@@ -387,8 +388,18 @@ class ChessDesk:
         self.start("colors",listen_choice)
 
     def ask_mercy(self):
-        """玩家求饶。按钮直接生效；若本机语音可用，同时听一句话确认。"""
-        if self.busy or self.finished or self.game.outcome[0]:
+        """玩家求饶。试玩模式：直接生效并听一句话；真机模式：只设标志，由 Round 在下一手读取。"""
+        if self.finished or self.game.outcome[0]:
+            return
+        if self.has_arm:
+            # 真机对局中 busy 恒为 True，这里不能用它拦按钮
+            if self.arm_mercy.is_set():
+                return
+            self.arm_mercy.set()
+            self.message="已求饶：JARVIS 下一手会让我。"
+            self.refresh()
+            return
+        if self.busy:
             return
         ok,text=self.mercy.request(len(self.game.moves))
         if not ok:
@@ -638,6 +649,9 @@ class ChessDesk:
     def refresh(self):
         g = self.game
         can_ask=self.mercy.available and not self.busy and not self.finished and not g.outcome[0]
+        if self.has_arm:
+            # 真机模式：对局中随时可按（每局一次），由 Round 决定是否生效
+            can_ask=not self.finished and not self.arm_mercy.is_set() and not g.outcome[0]
         self.mercy_btn.configure(state="normal" if can_ask else "disabled",
                                  fg=INK if can_ask else MUTE)
         if self.color_mode:
@@ -886,6 +900,10 @@ class ChessDesk:
             return False
         def notify(message,board,pending):
             self.q.put(("progress",(message,board,pending)))
+        # 真机对局：让 Round 能读到「让我一步」标志
+        self.arm_mercy.clear()
+        if self.view is not None:
+            self.view.mercy_flag=self.arm_mercy
         if self.plane_rig:
             from .plane_desk import run_plane_session
             rig_path,port,mode,accept_goal_enable,use_mic=self.plane_rig

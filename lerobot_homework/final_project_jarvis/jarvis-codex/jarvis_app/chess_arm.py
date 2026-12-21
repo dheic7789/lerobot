@@ -5,6 +5,7 @@ from time import monotonic
 import numpy as np
 
 from .chess_music import Game, WIN, OTHER, decide_move, ending, melody_pixels
+from .let_me_win import Mercy, choose_with_mercy
 from .robot import check_cancel
 from .stage.recipe import MAX_JAW, MAX_LEG, SETTLE, Point
 from .stage.teaching import GRIP_DRIFT
@@ -163,18 +164,31 @@ def check_scene(reference,current,count):
 
 class Round:
     """Run a single round under supervision, with the same grip between moves."""
-    def __init__(self,routes,layout,camera,cancel,reach,confirm,notify,listen):
+    def __init__(self,routes,layout,camera,cancel,reach,confirm,notify,listen,mercy_flag=None):
         self.paths,self.layout,self.camera=routes,layout,camera
         self.cancel,self.reach,self.confirm=cancel,reach,confirm
         self.notify,self.listen=notify,listen
         self.game=Game()
         self.index=0
+        self.mercy=Mercy()
+        self.mercy_flag=mercy_flag   # 界面「让我一步」按钮设置的 Event
 
     def ask(self,message):
         check_cancel(self.cancel)
         if self.confirm(message) is not True:
             raise ValueError("已停止，未执行下一段。")
         check_cancel(self.cancel)
+
+    def ask_mercy(self):
+        """JARVIS 回合前检查玩家是否已点「让我一步」。不弹窗、不打断对局。"""
+        if not self.mercy.available or len(self.game.moves)<self.mercy.min_moves:
+            return False
+        if self.mercy_flag is None or not self.mercy_flag.is_set():
+            return False
+        ok,text=self.mercy.request(len(self.game.moves))
+        if ok:
+            self.say(text)
+        return ok
 
     def follow(self,path):
         for point in path:
@@ -256,7 +270,8 @@ class Round:
             g.observe(self.board())
             if g.outcome[0]:
                 break
-            cell,_=decide_move(g.board)
+            self.ask_mercy()
+            cell,_=choose_with_mercy(g.board,self.mercy)
             g.suggest(cell)
             self.say(f"准备在第 {cell+1} 格画 X")
             self.ask(f"确认手已离开，允许画第 {cell+1} 格 X")
