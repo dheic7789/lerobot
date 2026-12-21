@@ -94,6 +94,8 @@ PIECE_LIFT_J2_MAX_POSITIVE = 21  # 仅闭爪抬起后目视复核，不扩展自
 PIECE_CLOSURE_SHIFT_TOL = 10
 # 对应 12 月 19 日和 20 日两套开合标定的实测空夹阈值。
 EMPTY_CLOSE_MAX = {(495, 394): 397, (504, 397): 398}
+# 闭爪进入空夹区（纸团未入爪）时的自动重试次数。每次重试前松爪回观察位并重新定位纸团。
+PIECE_EMPTY_RETRY = 1
 
 
 @dataclass(frozen=True)
@@ -1420,6 +1422,41 @@ class VisualPlanePieceAdapter:
         journal(self.output, status="piece_putback", actual=actual, lowest_voltage_v=self.motion.low)
         return actual
 
+    def release_after_empty_grip(self, piece_plan: dict) -> None:
+        """空夹后的恢复：原位张开爪到示教开度，再沿来路反向回到空爪观察位。
+
+        只在 PieceGrip.check 抛 piece_grip_empty 后调用——此时臂体停在下探位、
+        爪已闭合、motion.piece_grip 仍挂着夹持参考。
+        步骤必须分开：reach() 禁止臂体与夹爪同时运动，且持子状态只允许按原示教开度松爪。
+        """
+        if self.holding or self.location not in ("source_hover", "grip_unverified"):
+            raise ValueError(f"当前位置 {self.location} 不允许空夹恢复")
+        pickup = piece_plan["pickup"]
+        hover = piece_plan["src_hover"]
+        split = next((i + 1 for i, step in enumerate(pickup) if step.position == hover), None)
+        if split is None:
+            raise ValueError("缺少独立的抓取悬空位，无法空夹恢复")
+        down = self.motion.stationary()
+        # 1) 原位松爪：保持 J1–J5 不动，只把 J6 写回示教张开位。
+        # 空夹时 monitor_piece_grip 在 check 阶段即抛错，piece_grip 尚未建立，故不受持子松爪限制。
+        open_point = Point("piece_src_reopen", tuple(down[:5]) + (hover[5],))
+        self.motion.reach(open_point, 0)
+        check_cancel(self.cancel)
+        # 2) 臂体原路返回：沿"观察位→待抓上方"的来路反向走回观察位（此时 J6 已是张开位，不再变化）
+        for step in reversed(pickup[:split]):
+            check_cancel(self.cancel)
+            self.motion.reach(step, 0)
+        self.location = "board"
+        obs_nominal = self.book.observe_pose[:5] + (self.empty_jaw,)
+        actual = (
+            self.motion.trim_observe_pose(obs_nominal)
+            if hasattr(self.motion, "trim_observe_pose")
+            else self.motion.stationary()
+        )
+        journal(self.output, status="piece_empty_grip_recovered", actual=actual,
+                lowest_voltage_v=self.motion.low)
+        self._emit_status("空夹已恢复，回到观察位")
+
     def pick_and_place(self, cell_idx: int, piece_plan: dict) -> tuple[int, ...]:
         place, hover = piece_plan["place"], piece_plan["dst_hover"]
         split = next((i for i, step in enumerate(place) if step.position[5] != hover[5]), None)
@@ -1842,7 +1879,33 @@ def execute_piece_mode(adapter: VisualPlanePieceAdapter, mode: str) -> dict:
         adapter._emit_status(f"JARVIS 取{color}棋子，落第 {cell + 1} 格")
         adapter.confirm_piece_plan(piece_plan, cell)
         adapter.verify_before_move(piece, planned_board=board_info, exclude_board=True)
-        adapter.pick_and_place(cell, piece_plan)
+        # 空夹重试：J6 进入实测空夹区（纸团没进爪）时，松爪回观察位、重新定位纸团再抓一次。
+        # 只重试空夹；偏移/滑脱/电压等其它错误仍立即停止。最多 PIECE_EMPTY_RETRY 次。
+        for attempt in range(1 + PIECE_EMPTY_RETRY):
+            try:
+                adapter.pick_and_place(cell, piece_plan)
+                break
+            except RobotError as error:
+                if error.code != "piece_grip_empty" or attempt >= PIECE_EMPTY_RETRY:
+                    raise
+                adapter._emit_status(f"空夹（第 {attempt + 1} 次），松爪回观察位重新定位纸团")
+                adapter.release_after_empty_grip(piece_plan)
+                # 纸团可能被推歪，必须重新拍照定位后再规划抓取
+                board_info = dict(adapter.latest_board)
+                piece = adapter.locate_piece(exclude_board=True)
+                target_px = cell_center_from_grid(
+                    adapter.book, adapter.mapper, board_info["grid_px"], cell,
+                    resolution=board_info["resolution"], n=adapter.config.n,
+                )
+                piece_plan = plan_dynamic_piece_move(
+                    adapter.book, adapter.mapper, piece, target_px,
+                    empty_jaw=adapter.empty_jaw, smooth=True, **adapter.pick_trim,
+                )
+                picked = piece["color_index"]
+                piece_plan["pick_color"] = adapter.colors.robot_colors[picked] if adapter.colors.robot else ""
+                adapter.planned_target = piece_plan["dst_center_px"]
+                adapter.confirm_piece_plan(piece_plan, cell)
+                adapter.verify_before_move(piece, planned_board=board_info, exclude_board=True)
         adapter.expected_colors[cell] = picked
         after = adapter.read_board()
         expected = tuple("X" if i == cell else mark for i, mark in enumerate(human_board))
