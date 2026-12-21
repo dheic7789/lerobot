@@ -74,6 +74,7 @@
   .chapters li { display: grid; grid-template-columns: 64px 1fr; gap: var(--gap-sm); padding: 10px 0; border-top: 1px solid var(--border); font-size: 15px; }
   .chapters li:last-child { border-bottom: 1px solid var(--border); }
   @media (max-width: 920px) { .video-wrap { grid-template-columns: 1fr; } .video-wrap video { height: auto; width: 100%; } }
+  .video-wide video { width: 100%; max-height: 68vh; border-radius: var(--radius-lg); background: var(--fg); }
 
   /* ===== speaker notes ===== */
   .notes {
@@ -276,13 +277,26 @@
   </div>
 </section>
 
-<!-- 8 · 演示视频 -->
+<!-- 8 · 阶段一成果 -->
+<section class="slide" data-od-id="stage1-twinkle">
+  <div class="slide-inner">
+    <p class="eyebrow">06 · 阶段成果</p>
+    <h2 style="margin: 12px 0 20px;">第一阶段：钢琴独奏《小星星》</h2>
+    <div class="video-wide">
+      <video controls preload="metadata" playsinline src="twinkle.mp4"></video>
+    </div>
+    <p class="meta" style="margin-top: 14px;">中期检查录像（节选）· 全曲 42 音 · 57 BPM</p>
+    <aside class="notes"><strong>讲稿</strong>这是中期检查时的第一阶段成果：示教七个键位后，按谱弹《小星星》，42 个音，速度 57 BPM。</aside>
+  </div>
+</section>
+
+<!-- 9 · 演示视频 -->
 <section class="slide" data-od-id="video">
   <div class="slide-inner">
     <div class="video-wrap">
       <video controls preload="metadata" playsinline poster="" src="demo_video.mp4"></video>
       <div>
-        <p class="eyebrow">06 · 演示</p>
+        <p class="eyebrow">07 · 完整演示</p>
         <h2 style="margin: 12px 0 16px;">演示视频</h2>
         <p class="meta">完整对局与演奏录像，1 分 38 秒。</p>
         <ul class="chapters">
@@ -295,7 +309,7 @@
   </div>
 </section>
 
-<!-- 9 · 结束 -->
+<!-- 10 · 结束 -->
 <section class="slide" data-od-id="end">
   <div class="slide-inner">
     <p class="eyebrow">第 22 组 · 古风二臂</p>
