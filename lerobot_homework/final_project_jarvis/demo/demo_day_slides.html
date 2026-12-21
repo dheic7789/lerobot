@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>古风二臂 · Desk JARVIS · Demo Day 汇报</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --surface: #ffffff; --fg: #1d1b17;
+    --muted: #6f6b63; --border: #e3ded3; --accent: #b9502e;
+    --accent-soft: color-mix(in oklch, var(--accent) 12%, transparent);
+    --fg-soft: color-mix(in oklch, var(--fg) 7%, transparent);
+    --ink-soft: color-mix(in oklch, var(--fg) 55%, transparent);
+    --font-display: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'SimSun', Georgia, serif;
+    --font-body: 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, system-ui, sans-serif;
+    --font-mono: ui-monospace, 'JetBrains Mono', 'SF Mono', Consolas, Menlo, monospace;
+    --fs-h1: clamp(40px, 5.4vw, 72px); --fs-h2: clamp(30px, 3.6vw, 48px);
+    --fs-h3: 22px; --fs-lead: 19px; --fs-body: 16px; --fs-meta: 13px;
+    --gap-xs: 8px; --gap-sm: 12px; --gap-md: 20px; --gap-lg: 32px; --gap-xl: 56px;
+    --radius: 10px; --radius-lg: 16px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; font-family: var(--font-body); background: var(--bg); color: var(--fg);
+    line-height: 1.55; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  img, svg { display: block; max-width: 100%; }
+  button { font: inherit; cursor: pointer; }
+  p { text-wrap: pretty; }
+  h1, h2, h3 { text-wrap: balance; margin: 0; font-family: var(--font-display); font-weight: 600; }
+
+  /* ===== deck ===== */
+  .deck { height: 100vh; overflow-y: scroll; scroll-snap-type: y mandatory; }
+  .slide {
+    min-height: 100vh; scroll-snap-align: start; scroll-snap-stop: always;
+    display: grid; grid-template-columns: 1fr; align-content: center;
+    padding: 64px clamp(24px, 6vw, 96px); position: relative;
+  }
+  .slide-inner { max-width: 1120px; width: 100%; margin-inline: auto; }
+  .slide + .slide { border-top: 1px solid var(--border); }
+
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .eyebrow.is-accent { color: var(--accent); }
+  h1 { font-size: var(--fs-h1); letter-spacing: -0.02em; line-height: 1.1; }
+  h2 { font-size: var(--fs-h2); letter-spacing: -0.015em; line-height: 1.15; }
+  h3 { font-size: var(--fs-h3); letter-spacing: -0.005em; }
+  .lead { font-size: var(--fs-lead); max-width: 60ch; color: var(--ink-soft); }
+  .meta { font-size: var(--fs-meta); color: var(--muted); }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  code { font-family: var(--font-mono); font-size: 0.9em; background: var(--fg-soft); padding: 1px 5px; border-radius: 4px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-lg); align-items: start; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-md); }
+  .card { background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg); padding: var(--gap-lg); }
+  .card h3 { margin-bottom: var(--gap-sm); }
+  .card p { margin: 0; color: var(--ink-soft); }
+  .rule { height: 1px; background: var(--border); margin: var(--gap-lg) 0; }
+
+  .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap-sm); counter-reset: s; }
+  .step { padding: var(--gap-md); border: 1.5px solid var(--border); border-radius: var(--radius); background: var(--surface); position: relative; }
+  .step::before { counter-increment: s; content: "0" counter(s); font-family: var(--font-mono); font-size: 12px; color: var(--muted); display: block; margin-bottom: var(--gap-xs); letter-spacing: 0.06em; }
+  .step strong { display: block; font-weight: 600; margin-bottom: 4px; }
+  .step span { font-size: 14px; color: var(--muted); }
+
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: var(--gap-xs) var(--gap-md); font-size: 15px; margin: 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+
+  /* ===== speaker notes ===== */
+  .notes {
+    display: none; margin-top: var(--gap-lg); padding: var(--gap-md) var(--gap-lg);
+    background: var(--accent-soft); border-radius: var(--radius); font-size: 15px; color: var(--ink-soft);
+    border: 1px dashed color-mix(in oklch, var(--accent) 40%, transparent);
+  }
+  .notes strong { color: var(--fg); font-weight: 600; display: block; margin-bottom: 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; font-family: var(--font-mono); }
+  body.show-notes .slide { align-content: start; padding-top: 40px; }
+  body.show-notes .notes { display: block; }
+
+  /* ===== hud ===== */
+  .hud { position: fixed; inset: auto 0 0 0; display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; pointer-events: none; font-family: var(--font-mono); font-size: 12px; color: var(--muted); letter-spacing: 0.04em; background: color-mix(in oklch, var(--bg) 85%, transparent); backdrop-filter: blur(8px); }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--border); }
+  .dot.on { background: var(--fg); }
+  .hud-btns { pointer-events: auto; display: flex; gap: 8px; }
+  .hud-btns button { border: 1px solid var(--border); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 12px; font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.02em; transition: background-color 150ms cubic-bezier(0.2,0,0,1); }
+  .hud-btns button:hover { background: var(--fg-soft); }
+  .hud-btns button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ===== diagrams ===== */
+  .diagram { width: 100%; height: auto; }
+  .diagram text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); letter-spacing: 0.02em; }
+  .diagram .box { fill: var(--surface); stroke: var(--fg); stroke-width: 1.2; }
+  .diagram .hot { stroke: var(--accent); }
+  .diagram .lbl { fill: var(--fg); font-family: var(--font-body); font-size: 13px; }
+  .diagram .ln { stroke: var(--ink-soft); stroke-width: 1.2; fill: none; }
+  .diagram .dash { stroke-dasharray: 4 4; }
+
+  @media (max-width: 920px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .slide { padding: 48px 20px; align-content: start; }
+    .deck { scroll-snap-type: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .hud-btns button { transition: none; } }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- 1 · 封面 -->
+<section class="slide" data-od-id="cover">
+  <div class="slide-inner">
+    <p class="eyebrow is-accent">具身智能引论 · 期末项目 · 第 22 组</p>
+    <h1 style="margin: 18px 0 20px;">古风二臂<br><span style="font-size: 0.42em; letter-spacing: 0.04em; color: var(--muted); font-weight: 400;">琴棋书画，只精通两样</span></h1>
+    <p class="lead">Desk JARVIS · 会下棋、会弹琴的桌面机械臂　　巨伊萌 · 王欣玮 · 陈宪章　　Demo Day · 2026-12-21</p>
+    <aside class="notes"><strong>讲稿 · 约 20 秒</strong>大家好，我们是第 22 组。我们的项目叫"古风二臂"——琴棋书画，只精通两样：它是一台桌面机械臂 JARVIS，能和人下井字棋，也能弹钢琴。下面先讲整体功能，再讲背后的原理和我们的一些体会。</aside>
+  </div>
+</section>
+
+<!-- 2 · 系统总览 -->
+<section class="slide" data-od-id="overview">
+  <div class="slide-inner">
+    <p class="eyebrow">01 · 功能总览</p>
+    <h2 style="margin: 12px 0 28px;">一台机械臂，两套任务</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>井字棋对弈</h3>
+        <p>摄像头看纸棋盘，夹纸团当棋子。玩家先手，机械臂按「赢 → 堵 → 中心 → 角 → 边」落子。对局结束后按输赢弹一段旋律。</p>
+        <div class="rule"></div>
+        <dl class="kv">
+          <dt>输入</dt><dd>摄像头 · 颜色识别纸团</dd>
+          <dt>决策</dt><dd>规则策略（贪心）</dd>
+          <dt>执行</dt><dd>夹爪抓取 → 平移 → 落子</dd>
+        </dl>
+      </div>
+      <div class="card">
+        <h3>钢琴演奏</h3>
+        <p>七键玩具钢琴，示教按键位置后按谱按压。《小星星》<span class="num">42</span> 音，用时 <span class="num">50.4 s</span>，起音偏差不超过 <span class="num">5 ms</span>。</p>
+        <div class="rule"></div>
+        <dl class="kv">
+          <dt>输入</dt><dd>乐谱（音高序列 + 节拍）</dd>
+          <dt>决策</dt><dd>节拍调度，速度 <span class="num">57 BPM</span></dd>
+          <dt>执行</dt><dd>末端垂直下压按键</dd>
+        </dl>
+      </div>
+    </div>
+    <aside class="notes"><strong>讲稿 · 约 40 秒</strong>两条线共用同一个机械臂底座和同一套运动控制。井字棋有视觉、有对局逻辑；钢琴是乐谱到动作的映射。它们都依赖同一个底层：机械臂怎么知道"看到的东西在哪"以及"怎么准确到那去"，接下来重点讲这两点。</aside>
+  </div>
+</section>
+
+<!-- 3 · 手眼标定 -->
+<section class="slide" data-od-id="hand-eye">
+  <div class="slide-inner">
+    <p class="eyebrow">02 · 原理一</p>
+    <h2 style="margin: 12px 0 28px;">手眼标定：把像素变成桌面上的坐标</h2>
+    <div class="grid-2">
+      <div>
+        <p class="lead" style="margin-bottom: var(--gap-md);">相机固定在桌面上方（眼在手外）。相机看到的是像素，机械臂需要的是基座坐标系下的毫米。中间差一个固定的变换矩阵 <code>X</code>，标定就是把它算出来。</p>
+        <dl class="kv">
+          <dt>采集</dt><dd>手动摆多个位姿，让夹爪尖对准同一个标定点</dd>
+          <dt>求解</dt><dd>Tsai–Lenz 两步法解 <code>AX = XB</code></dd>
+          <dt>结果</dt><dd>像素坐标 → 相机坐标 → 基座坐标</dd>
+          <dt>验证</dt><dd>随机点几个位置，看末端是否落在目标上</dd>
+        </dl>
+      </div>
+      <svg class="diagram" viewBox="0 0 520 300" role="img" aria-label="手眼标定：相机、标定块与机械臂基座之间的坐标变换">
+        <rect x="330" y="30" width="150" height="60" rx="8" class="box"/>
+        <text x="405" y="56" text-anchor="middle" class="lbl">相机</text>
+        <text x="405" y="74" text-anchor="middle">camera frame</text>
+        <rect x="30" y="200" width="150" height="60" rx="8" class="box hot"/>
+        <text x="105" y="226" text-anchor="middle" class="lbl">机械臂基座</text>
+        <text x="105" y="244" text-anchor="middle">base frame</text>
+        <rect x="250" y="150" width="90" height="40" rx="6" class="box"/>
+        <text x="295" y="175" text-anchor="middle" class="lbl">标定点</text>
+        <path d="M 380 95 L 310 145" class="ln"/>
+        <path d="M 245 180 L 170 215" class="ln"/>
+        <path d="M 340 60 C 420 120, 420 200, 175 230" class="ln dash hot"/>
+        <text x="430" y="160" text-anchor="middle" class="lbl">X = ?</text>
+        <text x="300" y="115" text-anchor="middle">A · X = X · B</text>
+      </svg>
+    </div>
+    <aside class="notes"><strong>讲稿 · 约 50 秒</strong>相机是固定在桌子上看棋盘的，机械臂有自己的基座坐标系，两者之间有一个固定的旋转加平移，我们叫它 X。标定的时候我会让机械臂摆出十几个不同姿态，每次让夹爪尖对准桌面上同一个点，记录下机械臂末端位姿和标定块的位姿，这就是 AX 等于 XB 这个经典方程，用 Tsai–Lenz 两步法把它解出来。有了 X 之后，摄像头看到纸团在图像里的位置，就能换算成机械臂该去哪。验证方式就是随机指几个点，看末端能不能正好落上去。</aside>
+  </div>
+</section>
+
+<!-- 4 · 视觉伺服 -->
+<section class="slide" data-od-id="visual-servo">
+  <div class="slide-inner">
+    <p class="eyebrow">03 · 原理二</p>
+    <h2 style="margin: 12px 0 28px;">视觉伺服：看一眼、动一步、再看一眼</h2>
+    <p class="lead" style="margin-bottom: var(--gap-lg);">标定解决"在哪"，伺服解决"每次都对"。纸团会被碰歪、光照会变，所以不靠一次拍照走到底，而是把动作拆成看和动交替进行。</p>
+    <div class="steps">
+      <div class="step"><strong>观察</strong><span>抬到观察位拍一张，识别所有纸团与棋格</span></div>
+      <div class="step"><strong>规划</strong><span>目标格中心反算关节角，生成抓取路径</span></div>
+      <div class="step"><strong>接近</strong><span>先悬停到纸团正上方，再垂直下探</span></div>
+      <div class="step"><strong>复核</strong><span>下探前再拍一张，修正纸团位置偏差</span></div>
+      <div class="step"><strong>抓放</strong><span>闭爪、抬起、平移、落子，回观察位确认</span></div>
+    </div>
+    <div class="grid-3" style="margin-top: var(--gap-lg);">
+      <div><h3 style="margin-bottom:6px;">先悬停再下探</h3><p class="meta">夹爪从上方垂直接近纸团，避免把纸团推走。</p></div>
+      <div><h3 style="margin-bottom:6px;">下探前再拍</h3><p class="meta">机械臂运动会带动桌面，落子前复核一次最划算。</p></div>
+      <div><h3 style="margin-bottom:6px;">落子后确认</h3><p class="meta">回到观察位拍照，核对棋盘和内部记录是否一致。</p></div>
+    </div>
+    <aside class="notes"><strong>讲稿 · 约 50 秒</strong>光有标定还不够，因为纸团会被碰歪，桌面也会被机械臂带得轻微移动。所以我们的做法是：先抬到观察位拍一张，找到所有纸团和棋格；然后规划一条路径，但不是一口气走完，而是先悬停到纸团正上方，再拍一张复核位置，确认之后再垂直下探去抓。抓起来、放下以后再回到观察位看一眼，棋盘上看到的和我们记录的是不是一致。整个循环就是看、动、再看。</aside>
+  </div>
+</section>
+
+<!-- 5 · 关键细节 -->
+<section class="slide" data-od-id="details">
+  <div class="slide-inner">
+    <p class="eyebrow">04 · 关键实现细节</p>
+    <h2 style="margin: 12px 0 28px;">让"看懂"变成"抓住"</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h3>空夹检测</h3>
+        <p>闭爪后读第 6 轴（夹爪）的位置。夹到纸团会提前停住；若一路闭到接近空载开度，说明没夹住。</p>
+      </div>
+      <div class="card">
+        <h3>空夹自动重试</h3>
+        <p>检测到空夹不再直接终止对局：原地松爪、沿来路退回观察位、重新定位、再抓一次。只对空夹重试，其它异常照旧急停。</p>
+      </div>
+      <div class="card">
+        <h3>求饶让棋</h3><p>新增"让我一步"交互：玩家开口后，机械臂下一步跳过封堵、选次优位。每局限一次，能赢时仍然赢。</p>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <p class="meta">分支 <code>feature/let-me-win</code>　·　单元测试 <span class="num">11</span> 项通过　·　以独立模块接入，不改动原有函数</p>
+    <aside class="notes"><strong>讲稿 · 约 50 秒</strong>标定和伺服把纸团找到了，但抓没抓到还得靠夹爪自己判断：闭爪后读夹爪轴的位置，夹到东西会提前停，一路闭到底就是空夹。原来空夹会直接报错终止，我改成自动重试一次：松开、退回去重新看、再抓。另外加了一个"让我一步"的交互，玩家说一句可不可以让我一步，机械臂下一步就不堵你了，让玩家有机会赢，每局只让一次。</aside>
+  </div>
+</section>
+
+<!-- 6 · 感悟一 -->
+<section class="slide" data-od-id="insight-ai">
+  <div class="slide-inner">
+    <p class="eyebrow">05 · 感悟</p>
+    <h2 style="margin: 12px 0 28px;">AI 能写代码，<br>但拧螺丝的还是人</h2>
+    <div class="grid-2">
+      <p class="lead">手眼标定的公式、视觉伺服的框架，AI 几分钟能给出能跑的版本。真正花时间的，是摄像头支架会不会被机械臂撞到、舵机到 4–6 号会不会掉扭矩、钢琴 60 BPM 为什么按不下去——这些都要动手改硬件才能解决。</p>
+      <div>
+        <dl class="kv">
+          <dt>AI 擅长</dt><dd>算法骨架、样板代码、排查思路</dd>
+          <dt>人必须做</dt><dd>装夹、走线、调高度、换电源、试错</dd>
+          <dt>体会</dt><dd>懂硬件的人用 AI，效率成倍；不懂硬件的人用 AI，连它错在哪都看不出来</dd>
+        </dl>
+      </div>
+    </div>
+    <aside class="notes"><strong>讲稿 · 约 40 秒</strong>第一个感悟。这个项目里标定公式、伺服框架，AI 几分钟就能给一版能跑的代码。但真正卡我们时间的，是摄像头支架会不会被撞、4 到 6 号舵机为什么会掉扭矩、钢琴速度上不去是什么原因。这些问题 AI 看不到，只有动手拆装、调位置才能解决。所以我觉得 AI 时代，动手改硬件的能力反而更重要了。</aside>
+  </div>
+</section>
+
+<!-- 7 · 感悟二 -->
+<section class="slide" data-od-id="insight-team">
+  <div class="slide-inner">
+    <p class="eyebrow">05 · 感悟</p>
+    <h2 style="margin: 12px 0 28px;">一个人按不住机械臂</h2>
+    <div class="grid-2">
+      <p class="lead">手眼标定要让夹爪尖对准标定点，一个人得按住臂身、另一个人对点读数；对局演示也是一个人下棋、一个人盯电源、一个人解说。运动控制、视觉、对局逻辑分开推进，接口先商量好，最后才能拼到一起。</p>
+      <div>
+        <dl class="kv">
+          <dt>离不开人</dt><dd>按臂、对点、盯电源、解说，演示本身就需要三个人</dd>
+          <dt>接口先定</dt><dd>运动控制、视觉、对局逻辑各自开发，先约定接口再分头做</dd>
+          <dt>体会</dt><dd>分工不是各干各的，接口对上才能拼成一台机器</dd>
+        </dl>
+      </div>
+    </div>
+    <aside class="notes"><strong>讲稿 · 约 40 秒</strong>第二个感悟很具体：做手眼标定的时候，要一个人按住机械臂、另一个人对点读数，一个人根本按不住。到演示也是，一个人下棋、一个人盯电源、一个人讲。开发时运动控制、视觉、对局逻辑是分开推进的，但接口先商量好了，最后才能拼成一台完整的机器。谢谢大家。</aside>
+  </div>
+</section>
+
+<!-- 8 · 结束 -->
+<section class="slide" data-od-id="end">
+  <div class="slide-inner">
+    <p class="eyebrow">第 22 组 · 古风二臂</p>
+    <h1 style="margin: 18px 0 20px;">谢谢，下面看它下一盘</h1>
+    <p class="meta">巨伊萌 · 王欣玮 · 陈宪章　　代码：<span class="num">github.com/dheic7789/lerobot</span></p>
+    <aside class="notes"><strong>讲稿</strong>收尾，切到现场演示或视频兜底。</aside>
+  </div>
+</section>
+
+</div>
+
+<nav class="hud" aria-label="演示控制">
+  <span id="counter" class="num">1 / 8</span>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div class="hud-btns">
+    <button type="button" id="btn-notes" aria-pressed="false">备注 N</button>
+    <button type="button" id="btn-full">全屏 F</button>
+  </div>
+</nav>
+
+<script>
+(function () {
+  var deck = document.getElementById('deck');
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var dots = document.getElementById('dots');
+  var counter = document.getElementById('counter');
+  var btnNotes = document.getElementById('btn-notes');
+  var btnFull = document.getElementById('btn-full');
+  var cur = 0;
+
+  slides.forEach(function (_, i) {
+    var d = document.createElement('span'); d.className = 'dot'; dots.appendChild(d);
+  });
+  var dotEls = dots.children;
+
+  function go(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    var top = slides[cur].getBoundingClientRect().top + deck.scrollTop - deck.getBoundingClientRect().top;
+    deck.scrollTo({ top: top, behavior: 'smooth' });
+    counter.textContent = (cur + 1) + ' / ' + slides.length;
+    for (var k = 0; k < dotEls.length; k++) dotEls[k].className = 'dot' + (k === cur ? ' on' : '');
+  }
+  go(0);
+
+  deck.addEventListener('scroll', function () {
+    var t = deck.getBoundingClientRect().top;
+    var best = 0, bestD = Infinity;
+    slides.forEach(function (s, i) {
+      var d = Math.abs(s.getBoundingClientRect().top - t);
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    if (best !== cur) go(best);
+  }, { passive: true });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest('button')) return;
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case 'PageDown': case ' ': e.preventDefault(); go(cur + 1); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': e.preventDefault(); go(cur - 1); break;
+      case 'Home': e.preventDefault(); go(0); break;
+      case 'End': e.preventDefault(); go(slides.length - 1); break;
+      case 'n': case 'N': toggleNotes(); break;
+      case 'f': case 'F': toggleFull(); break;
+    }
+  });
+
+  function toggleNotes() {
+    var on = document.body.classList.toggle('show-notes');
+    btnNotes.setAttribute('aria-pressed', String(on));
+    go(cur);
+  }
+  function toggleFull() {
+    if (!document.fullscreenElement) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); }
+    else if (document.exitFullscreen) document.exitFullscreen();
+  }
+  btnNotes.addEventListener('click', toggleNotes);
+  btnFull.addEventListener('click', toggleFull);
+})();
+</script>
+</body>
+</html>
