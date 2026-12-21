@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.env*
+runtime/
+vendor/
+models/
+config/
+*.log
+*.wav
+*.jpg
+*.png
+*.mp4
